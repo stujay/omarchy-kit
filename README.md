@@ -4,7 +4,7 @@ Get a fresh [Omarchy](https://omarchy.org/) machine ready to use. For family, st
 
 **Contains no accounts, keys, tokens or personal data.** Keep it that way (see below).
 
-    git clone <this repo> omarchy-kit && cd omarchy-kit
+    git clone https://github.com/stujay/omarchy-kit.git && cd omarchy-kit
     ./setup.sh --profile kid --dry-run     # look first
     ./setup.sh --profile kid
 
@@ -20,6 +20,11 @@ Agents covered: Claude, Codex, Grok, OpenCode, Gemini CLI, Antigravity (agy), Qw
 Add or drop parts: `--with agents`, `--without family-dns`.
 
 Anything replaced is backed up next to it as `*.bak-kit.<time>`.
+
+## Status
+First public version. Always start with `--dry-run`. The file steps, ArtCraft downloads (checksum-checked) and agent wiring have been tested;
+package installs and the family DNS filter need `sudo` and have not been run end to end. Tell the author if something breaks.
+It changes your own settings and installs software: read `modules/` first if you want to know exactly what.
 
 ## Rules for changes
 - Nothing personal: no names, emails, hostnames, IP addresses, tokens, SSH or GPG files, session data or client material.
