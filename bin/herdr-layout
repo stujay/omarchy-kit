@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Save or rebuild the Herdr workspace/tab layout (labels, folders, agent kind and name only; no screen text).
+#   herdr-layout save            print the current layout as JSON
+#   herdr-layout restore FILE    create the workspaces and tabs that are missing; starts no agents
+set -euo pipefail
+H=${HERDR:-herdr}
+case ${1:-} in
+save)
+  ws=$("$H" workspace list); tabs=$("$H" tab list); panes=$("$H" pane list); agents=$("$H" agent list)
+  jq -n --argjson w "$ws" --argjson t "$tabs" --argjson p "$panes" --argjson a "$agents" --arg home "$HOME" '
+    def short: if . == null then "~" elif startswith($home) then "~" + .[($home|length):] else . end;
+    {workspaces: [$w.result.workspaces[] | .workspace_id as $id | {label,
+      tabs: [$t.result.tabs[] | select(.workspace_id == $id) | .tab_id as $tid | {label,
+        panes: [$p.result.panes[] | select(.tab_id == $tid) | .pane_id as $pid
+          | {cwd: (.cwd | short), agent, name: ([$a.result.agents[] | select(.pane_id == $pid) | .name][0])}]}]}]}' ;;
+restore)
+  f=${2:?usage: herdr-layout restore FILE}
+  have=$("$H" workspace list | jq -r '.result.workspaces[].label')
+  dir() { local d=${1/#\~/$HOME}; [ -d "$d" ] && echo "$d" || echo "$HOME"; }
+  jq -c '.workspaces[]' "$f" | while read -r w; do
+    label=$(jq -r .label <<<"$w")
+    if grep -qxF -- "$label" <<<"$have"; then echo "skip workspace '$label' (exists)"; continue; fi
+    i=0
+    while read -r t; do
+      tl=$(jq -r .label <<<"$t"); cwd=$(dir "$(jq -r '.panes[0].cwd' <<<"$t")")
+      if [ $i -eq 0 ]; then
+        r=$("$H" workspace create --label "$label" --cwd "$cwd" --no-focus </dev/null)
+        wid=$(jq -r .result.workspace.workspace_id <<<"$r"); tid=$(jq -r .result.tab.tab_id <<<"$r")
+        "$H" tab rename "$tid" "$tl" </dev/null >/dev/null
+      else
+        r=$("$H" tab create --workspace "$wid" --label "$tl" --cwd "$cwd" --no-focus </dev/null)
+      fi
+      pane=$(jq -r .result.root_pane.pane_id <<<"$r")
+      while read -r c; do
+        "$H" pane split "$pane" --direction right --cwd "$(dir "$c")" --no-focus </dev/null >/dev/null
+      done < <(jq -r '.panes[1:][].cwd' <<<"$t")
+      jq -r --arg w "$label" --arg t "$tl" '.panes[] | select(.agent != null) | "start by hand: \(.agent) \(.name // "") in \($w) / \($t)"' <<<"$t"
+      i=$((i + 1))
+    done < <(jq -c '.tabs[]' <<<"$w")
+  done ;;
+*) echo "usage: herdr-layout save | restore FILE" >&2; exit 2 ;;
+esac

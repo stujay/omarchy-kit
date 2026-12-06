@@ -1,0 +1,17 @@
+anicraft
+cadcraft
+deckcraft
+designcraft
+effectcraft
+figcraft
+filmcraft
+gridcraft
+lightcraft
+materialcraft
+pdfcraft
+photocraft
+soundcraft
+texturecraft
+vectorcraft
+wordcraft
+craft-anything

@@ -1,0 +1,4 @@
+gcompris-qt
+scratch
+ktouch
+kturtle

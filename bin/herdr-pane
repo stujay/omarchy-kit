@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Herdr pane moves that have no built-in key: break | flip | join. Bound in ~/.config/herdr/config.toml.
+export PATH="$PATH:/opt/homebrew/bin:$HOME/.local/bin"
+H=${HERDR_BIN_PATH:-herdr}
+P=${HERDR_ACTIVE_PANE_ID:-${HERDR_PANE_ID:-$("$H" pane current | jq -r .result.pane.pane_id)}}
+say() { "$H" notification show "$1" >/dev/null 2>&1; echo "$1" >&2; }
+layout=$("$H" pane layout --pane "$P" | jq .result.layout) || exit 1
+tab=$(jq -r .tab_id <<<"$layout"); ws=$(jq -r .workspace_id <<<"$layout")
+n=$(jq '.panes | length' <<<"$layout")
+
+case ${1:-} in
+break)
+  [ "$n" -gt 1 ] || { say "Only one pane in this tab"; exit 0; }
+  "$H" pane move "$P" --new-tab --workspace "$ws" --focus >/dev/null ;;
+flip)
+  [ "$n" -eq 2 ] || { say "Flip works on a tab with exactly two splits"; exit 0; }
+  # Move the right/bottom pane so the order is kept.
+  read -r first second < <(jq -r '.panes | sort_by(.rect.y, .rect.x) | "\(.[0].pane_id) \(.[1].pane_id)"' <<<"$layout")
+  dir=$(jq -r '.splits[0].direction' <<<"$layout"); ratio=$(jq -r '.splits[0].ratio' <<<"$layout")
+  new=right; back=left; [ "$dir" = right ] && { new=down; back=up; }
+  "$H" pane move "$second" --new-tab --workspace "$ws" --no-focus >/dev/null || exit 1
+  "$H" pane move "$second" --tab "$tab" --split "$new" --target-pane "$first" --ratio "$ratio" --focus >/dev/null ||
+    { say "Flip failed: the pane is in its own tab"; exit 1; }
+  [ "$P" = "$first" ] && "$H" pane focus --direction "$back" --pane "$second" >/dev/null ;;
+join)
+  list=$("$H" tab list | jq -r --arg t "$tab" '.result.tabs[] | select(.tab_id != $t) | "\(.tab_id)\t\(.workspace_id)  \(.label)"')
+  [ -n "$list" ] || { say "No other tab to join"; sleep 1; exit 0; }
+  out=$(fzf --delimiter='\t' --with-nth=2 --expect=ctrl-s --header='Enter: join to the side · Ctrl+S: join below · Esc: cancel' <<<"$list") || exit 0
+  key=$(sed -n 1p <<<"$out"); to=$(sed -n 2p <<<"$out" | cut -f1)
+  split=right; [ "$key" = ctrl-s ] && split=down
+  target=$("$H" pane list | jq -r --arg t "$to" '[.result.panes[] | select(.tab_id == $t)][0].pane_id')
+  "$H" pane move "$P" --tab "$to" --split "$split" --target-pane "$target" --focus >/dev/null || { say "Join failed"; sleep 2; } ;;
+*) echo "usage: herdr-pane break|flip|join" >&2; exit 2 ;;
+esac

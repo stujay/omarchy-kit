@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# artcraft-cli-sync — make the ArtCraft apps usable headless by agents.
+#
+# Every ArtCraft AppImage bundles a headless <app>-cli with a built-in MCP server
+# (`<app>-cli mcp`); the launcher bundles `craft-ai-mcp --stdio`. This script:
+#   1. extracts those binaries into ~/.local/share/artcraft/cli/<app>/ (only when
+#      missing or older than the AppImage, so re-run it after updating an AppImage)
+#   2. registers each as an MCP server `art-<app>` in Claude Code (user scope),
+#      OpenCode (opencode.json) and OpenClaw (`openclaw mcp`), without touching
+#      entries that already exist
+#
+# Safe to run repeatedly. Usage: artcraft-cli-sync [--no-register]
+set -euo pipefail
+
+APPS="${ARTCRAFT_APPS:-$HOME/Applications/artcraft}"
+OUT="${ARTCRAFT_CLI_DIR:-$HOME/.local/share/artcraft/cli}"
+OC="$HOME/.config/opencode/opencode.json"
+# Huge tool surfaces (400+/200+ tools): registered but disabled in OpenCode, which
+# loads every tool schema eagerly. Flip "enabled" in opencode.json to use them.
+HEAVY=" lightcraft pdfcraft "
+REGISTER=1
+[ "${1:-}" = "--no-register" ] && REGISTER=0
+
+compgen -G "$APPS/*.AppImage" >/dev/null || { echo "No AppImages in $APPS" >&2; exit 1; }
+mkdir -p "$OUT"
+[ $REGISTER = 1 ] && [ -f "$OC" ] && ! command -v jq >/dev/null && { echo "jq is required" >&2; exit 1; }
+
+extracted=0 registered_claude=0 registered_oc=0 registered_claw=0 registered_other=0
+# Gemini CLI, Antigravity (agy) and Qwen: each has `mcp add`; skip any already registered.
+declare -A OTHER_LIST   # cli -> its registered MCP servers, read once (listing can be slow)
+register_other() { # cli, name, exe, arg
+  local cli=$1 name=$2 exe=$3 arg=$4 bin
+  bin=$(command -v "$cli") || return 0
+  [ -n "${OTHER_LIST[$cli]+x}" ] || OTHER_LIST[$cli]=$(timeout 90 "$bin" mcp list 2>&1 || true)
+  grep -q "art-$name" <<<"${OTHER_LIST[$cli]}" && return 0
+  case $cli in
+    agy) "$bin" mcp add "art-$name" "$exe" "$arg" >/dev/null 2>&1 ;;
+    *)   "$bin" mcp add -s user "art-$name" "$exe" "$arg" >/dev/null 2>&1 ;;
+  esac && { registered_other=$((registered_other+1)); echo "$cli: registered art-$name"; }
+}
+
+for f in "$APPS"/*.AppImage; do
+  name=$(basename "$f" .AppImage); name=${name,,}
+  if [ "$name" = artcraft-launcher ]; then bin=craft-ai-mcp; arg=--stdio; pat=usr/bin/craft-ai-mcp
+  else bin="$name-cli"; arg=mcp; pat='usr/bin/*-cli'; fi
+  exe="$OUT/$name/$bin"
+
+  stamp="$OUT/$name/.extracted-from"
+  if [ ! -x "$exe" ] || [ ! -f "$stamp" ] || [ "$f" -nt "$stamp" ]; then
+    tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+    ( cd "$tmp" && "$f" --appimage-extract "$pat" >/dev/null 2>&1 ) || true
+    if ls "$tmp"/squashfs-root/usr/bin/* >/dev/null 2>&1; then
+      rm -rf "$OUT/$name"; mkdir -p "$OUT/$name"
+      mv "$tmp"/squashfs-root/usr/bin/* "$OUT/$name/"; chmod +x "$OUT/$name"/*; touch "$stamp"
+      extracted=$((extracted+1)); echo "extracted $name"
+    else
+      echo "WARN: no CLI found in $f" >&2; rm -rf "$tmp"; continue
+    fi
+    rm -rf "$tmp"; trap - EXIT
+  fi
+  [ $REGISTER = 1 ] || continue
+
+  if command -v claude >/dev/null && ! claude mcp get "art-$name" >/dev/null 2>&1; then
+    claude mcp add "art-$name" --scope user -- "$exe" "$arg" >/dev/null && {
+      registered_claude=$((registered_claude+1)); echo "claude: registered art-$name"; }
+  fi
+
+  if [ -f "$OC" ] && [ "$(jq --arg k "art-$name" '.mcp[$k] != null' "$OC")" = false ]; then
+    enabled=true; [[ "$HEAVY" == *" $name "* ]] && enabled=false
+    [ -f "$OC.bak-artcraft" ] || cp "$OC" "$OC.bak-artcraft"
+    jq --arg k "art-$name" --arg e "$exe" --arg a "$arg" --argjson en "$enabled" \
+      '.mcp[$k] = {type:"local", command:[$e,$a], enabled:$en}' "$OC" > "$OC.tmp" && mv "$OC.tmp" "$OC"
+    registered_oc=$((registered_oc+1)); echo "opencode: registered art-$name (enabled=$enabled)"
+  fi
+  # OpenClaw (local node config ~/.openclaw/openclaw.json, managed via `openclaw mcp`)
+  if command -v openclaw >/dev/null && ! openclaw mcp show "art-$name" >/dev/null 2>&1; then
+    [ -f "$HOME/.openclaw/openclaw.json.bak-artcraft" ] || cp "$HOME/.openclaw/openclaw.json" "$HOME/.openclaw/openclaw.json.bak-artcraft"
+    flags=(); [[ "$HEAVY" == *" $name "* ]] && flags=(--disabled)
+    openclaw mcp add "art-$name" --command "$exe" --arg "$arg" --no-probe "${flags[@]}" >/dev/null 2>&1 && {
+      registered_claw=$((registered_claw+1)); echo "openclaw: registered art-$name ${flags[*]}"; }
+  fi
+  if [ $REGISTER = 1 ] && [ -z "${ARTCRAFT_SKIP_OTHERS:-}" ]; then
+    for cli in gemini agy qwen; do register_other "$cli" "$name" "$exe" "$arg"; done
+  fi
+done
+echo "done: $extracted extracted, $registered_claude Claude + $registered_oc OpenCode + $registered_claw OpenClaw + $registered_other Gemini/Antigravity/Qwen registrations added"

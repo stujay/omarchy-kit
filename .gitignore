@@ -1,0 +1,5 @@
+*.AppImage
+*.bak*
+.env*
+*.key
+*.pem

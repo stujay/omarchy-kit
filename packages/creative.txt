@@ -1,0 +1,7 @@
+gimp
+inkscape
+krita
+kdenlive
+obs-studio
+pinta
+libreoffice-fresh
