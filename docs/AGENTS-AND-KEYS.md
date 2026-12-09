@@ -1,7 +1,8 @@
 # Agents and keys
 
-Omarchy already installs most coding agents. The kit's `agents` module adds what is missing (Gemini CLI),
-connects the ArtCraft tools to every agent that supports it, adds Herdr's status hooks, and prepares a private key file.
+Omarchy installs each coding agent itself the first time you run it, from its own repo, and `omarchy update` keeps it current.
+The kit does not install agents (installing them with mise confuses Omarchy and breaks its Claude wrapper). Its `agents` module
+connects the ArtCraft tools to every agent that is installed, adds Herdr's status hooks, and prepares a private key file.
 
 ## Who signs in how
 | Tool | How to sign in |

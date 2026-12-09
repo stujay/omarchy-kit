@@ -1,13 +1,12 @@
 # Installs the agent tools, wires them up and prepares a private key file. No accounts, keys or logins are included:
 # each person signs in with their own (see docs/AGENTS-AND-KEYS.md).
-mise_have() { mise ls --installed 2>/dev/null | grep -q "^$1[[:space:]]"; }
-for t in claude codex grok antigravity-cli opencode pi qwen; do
-  if mise_have "$t"; then say "  have $t"; run mise use -g "$t@latest" >/dev/null 2>&1; continue; fi
-  run mise install "$t@latest" || say "  could not install $t"
-  # mise shims need a version set, or the command fails (Omarchy's Claude wrapper loops without it)
-  run mise use -g "$t@latest" >/dev/null 2>&1 || say "  could not activate $t"
+# Agents come from Omarchy itself: each is a package in its repo, installed the first time you run it
+# (claude, codex, opencode, grok, agy, qwen ...) and kept current by `omarchy update`.
+# Do NOT install them with mise here: anything already on PATH counts as "installed",
+# which blocks Omarchy's own install and breaks its account wrapper (the Claude command loops).
+for a in claude opencode; do
+  omarchy install ai cli --check "$a" >/dev/null 2>&1 && say "  have $a (Omarchy)" || say "  $a installs itself the first time you run it"
 done
-command -v gemini >/dev/null && say "  have gemini" || run mise use -g "npm:@google/gemini-cli@latest" || say "  could not install gemini"
 
 # Private key file (created only if missing; never read or overwritten), loaded by new shells
 keys=$HOME/.config/env/secrets.env
