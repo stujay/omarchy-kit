@@ -17,6 +17,8 @@ Get a fresh [Omarchy](https://omarchy.org/) machine ready to use. For family, st
 
 Agents covered: Claude, Codex, Grok, OpenCode, Gemini CLI, Antigravity (agy), Qwen, Pi, with Herdr hooks and the ArtCraft tools. Sign-in and keys: `docs/AGENTS-AND-KEYS.md`.
 
+Herdr module also installs herdr-core (`hc`, for the Herdr phone app). The learning web apps include YouTube Kids and VIM Adventures; `vimtutor` opens Neovim's built-in tutor.
+
 Add or drop parts: `--with agents`, `--without family-dns`.
 
 Anything replaced is backed up next to it as `*.bak-kit.<time>`.
