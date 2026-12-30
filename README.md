@@ -21,6 +21,8 @@ Herdr module also installs herdr-core (`hc`, for the Herdr phone app). The learn
 
 Music module (`kid`, `full`): LMMS, General MIDI sounds, Chrome Music Lab and Song Maker web apps, and Neothesia (falling-notes piano practice for a MIDI keyboard). `music-kit user@host` sets up another machine over SSH.
 
+Bingo module (`kid`, `full`): Bingo Night, a 75-ball bingo caller for game nights with a physical card set (ball globe, master board, winning patterns, spoken calls, winner leaderboard). `files/bingo-night/install.sh user@host` installs it on another machine.
+
 Add or drop parts: `--with agents`, `--without family-dns`.
 
 Anything replaced is backed up next to it as `*.bak-kit.<time>`.
