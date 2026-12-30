@@ -19,6 +19,8 @@ Agents covered: Claude, Codex, Grok, OpenCode, Gemini CLI, Antigravity (agy), Qw
 
 Herdr module also installs herdr-core (`hc`, for the Herdr phone app). The learning web apps include YouTube Kids and VIM Adventures; `vimtutor` opens Neovim's built-in tutor.
 
+Music module (`kid`, `full`): LMMS, General MIDI sounds, Chrome Music Lab and Song Maker web apps, and Neothesia (falling-notes piano practice for a MIDI keyboard). `music-kit user@host` sets up another machine over SSH.
+
 Add or drop parts: `--with agents`, `--without family-dns`.
 
 Anything replaced is backed up next to it as `*.bak-kit.<time>`.

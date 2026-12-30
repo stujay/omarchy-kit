@@ -1,0 +1,4 @@
+# MIDI keyboard music: a small studio and General MIDI sounds (Neothesia and the
+# Music Lab web apps come from modules/music.sh)
+lmms
+soundfont-fluid
